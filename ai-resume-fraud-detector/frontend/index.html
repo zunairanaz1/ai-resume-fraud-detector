@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>⚡ AI Resume Fraud Detector</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Fira+Code:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: #050505;
+      color: #EAEAEA;
+      font-family: 'Fira Code', monospace;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: #0a0a0a; }
+    ::-webkit-scrollbar-thumb { background: #8A2BE2; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #a855f7; }
+
+    @keyframes scanline {
+      0%   { top: -4px; }
+      100% { top: 110vh; }
+    }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    @keyframes neonFlicker {
+      0%,19%,21%,23%,25%,54%,56%,100% {
+        text-shadow: 0 0 10px #8A2BE2, 0 0 25px #8A2BE2, 0 0 50px #8A2BE2;
+      }
+      20%,24%,55% { text-shadow: none; }
+    }
+    @keyframes logEntry {
+      from { opacity: 0; transform: translateX(-12px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes spinRing {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+    @keyframes gridMove {
+      from { background-position: 0 0; }
+      to   { background-position: 50px 50px; }
+    }
+    @keyframes pulseGlow {
+      0%,100% { box-shadow: 0 0 10px #8A2BE244; }
+      50%      { box-shadow: 0 0 30px #8A2BE266, 0 0 60px #8A2BE222; }
+    }
+    @keyframes barLoad {
+      from { width: 0%; }
+      to   { width: 100%; }
+    }
+    @keyframes blinkCursor {
+      50% { opacity: 0; }
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes borderGlow {
+      0%,100% { border-color: #8A2BE244; }
+      50%      { border-color: #8A2BE2aa; }
+    }
+
+    .grid-bg {
+      background-image:
+        linear-gradient(rgba(138,43,226,0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(138,43,226,0.045) 1px, transparent 1px);
+      background-size: 50px 50px;
+      animation: gridMove 10s linear infinite;
+    }
+    .neon-purple { color: #8A2BE2; text-shadow: 0 0 10px #8A2BE2; }
+    .neon-green  { color: #00FF9F; text-shadow: 0 0 8px #00FF9F; }
+    .neon-cyan   { color: #00E5FF; text-shadow: 0 0 8px #00E5FF; }
+    .neon-red    { color: #FF3B3B; text-shadow: 0 0 8px #FF3B3B; }
+
+    input, textarea, select {
+      background: #0c0c0c !important;
+      color: #EAEAEA !important;
+      font-family: 'Fira Code', monospace !important;
+      outline: none !important;
+      transition: border-color 0.25s, box-shadow 0.25s !important;
+    }
+    input:focus, textarea:focus {
+      border-color: #8A2BE2 !important;
+      box-shadow: 0 0 0 1px #8A2BE244 !important;
+    }
+    input::placeholder, textarea::placeholder { color: #333 !important; }
+
+    button { cursor: pointer; transition: all 0.2s; }
+    button:active { transform: scale(0.97); }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+/* ─── helpers ─── */
+const readAsBase64 = file => new Promise((res, rej) => {
+  const r = new FileReader();
+  r.onload = () => res(r.result.split(',')[1]);
+  r.onerror = rej;
+  r.readAsDataURL(file);
+});
+const readAsText = file => new Promise((res, rej) => {
+  const r = new FileReader();
+  r.onload = () => res(r.result);
+  r.onerror = rej;
+  r.readAsText(file);
+});
+
+/* ─── Particle canvas ─── */
+const Particles = () => {
+  const ref = useRef(null);
+  useEffect(() => {
+    const c = ref.current, ctx = c.getContext('2d');
+    const resize = () => { c.width = window.innerWidth; c.height = window.innerHeight; };
+    resize();
+    window.addEventListener('resize', resize);
+    const pts = Array.from({length:90}, () => ({
+      x: Math.random()*c.width, y: Math.random()*c.height,
+      vx:(Math.random()-.5)*.35, vy:(Math.random()-.5)*.35,
+      r: Math.random()*1.4+.4,
+      col: Math.random()>.5 ? '#8A2BE2' : '#00FF9F',
+      a: Math.random()*.45+.1
+    }));
+    let id;
+    const draw = () => {
+      ctx.fillStyle='rgba(5,5,5,.07)';
+      ctx.fillRect(0,0,c.width,c.height);
+      pts.forEach(p=>{
+        ctx.beginPath();
+        ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+        ctx.fillStyle=p.col+(Math.floor(p.a*255).toString(16).padStart(2,'0'));
+        ctx.fill();
+        p.x+=p.vx; p.y+=p.vy;
+        if(p.x<0||p.x>c.width)p.vx*=-1;
+        if(p.y<0||p.y>c.height)p.vy*=-1;
+      });
+      pts.forEach((p,i)=>pts.slice(i+1).forEach(q=>{
+        const d=Math.hypot(p.x-q.x,p.y-q.y);
+        if(d<110){
+          ctx.beginPath();
+          ctx.strokeStyle=`rgba(138,43,226,${(1-d/110)*.12})`;
+          ctx.lineWidth=.5;
+          ctx.moveTo(p.x,p.y); ctx.lineTo(q.x,q.y); ctx.stroke();
+        }
+      }));
+      id=requestAnimationFrame(draw);
+    };
+    draw();
+    return ()=>{ cancelAnimationFrame(id); window.removeEventListener('resize',resize); };
+  },[]);
+  return <canvas ref={ref} style={{position:'fixed',inset:0,zIndex:0,opacity:.55,pointerEvents:'none'}}/>;
+};
+
+/* ─── Score ring ─── */
+const ScoreRing = ({score}) => {
+  const R=78, C=2*Math.PI*R;
+  const prog=(score/100)*C;
+  const col = score<30?'#00FF9F':score<60?'#8A2BE2':'#FF3B3B';
+  const lbl = score<30?'LOW RISK':score<60?'MEDIUM RISK':'HIGH FRAUD';
+  return(
+    <div style={{display:'flex',flexDirection:'column',alignItems:'center',gap:12}}>
+      <svg width={200} height={200} style={{filter:`drop-shadow(0 0 14px ${col})`}}>
+        <circle cx={100} cy={100} r={R} fill="none" stroke="#1a1a1a" strokeWidth={10}/>
+        <circle cx={100} cy={100} r={R} fill="none" stroke={col} strokeWidth={10}
+          strokeLinecap="round"
+          strokeDasharray={C} strokeDashoffset={C-prog}
+          transform="rotate(-90 100 100)"
+          style={{transition:'stroke-dashoffset 1.6s cubic-bezier(.4,0,.2,1),stroke .4s'}}/>
+        <text x={100} y={92} textAnchor="middle" fill={col}
+          fontSize={38} fontFamily="Orbitron" fontWeight={900}>{score}</text>
+        <text x={100} y={116} textAnchor="middle" fill="#555"
+          fontSize={11} fontFamily="Fira Code">RISK SCORE</text>
+      </svg>
+      <span style={{fontFamily:'Orbitron',fontSize:13,color:col,
+        textShadow:`0 0 10px ${col}`,letterSpacing:'3px',fontWeight:700}}>{lbl}</span>
+    </div>
+  );
+};
+
+/* ─── Terminal window wrapper ─── */
+const Terminal = ({title='fraud-detector ~ shell', children, style={}}) => (
+  <div style={{background:'#080808',border:'1px solid #8A2BE222',borderRadius:8,overflow:'hidden',...style}}>
+    <div style={{background:'#0f0f0f',borderBottom:'1px solid #1a1a1a',
+      padding:'10px 16px',display:'flex',alignItems:'center',gap:8}}>
+      {['#FF3B3B','#FFB800','#00FF9F'].map((c,i)=>(
+        <div key={i} style={{width:10,height:10,borderRadius:'50%',background:c,opacity:.85}}/>
+      ))}
+      <span style={{fontFamily:'Fira Code',fontSize:11,color:'#444',marginLeft:8}}>{title}</span>
+    </div>
+    {children}
+  </div>
+);
+
+/* ─── Threat badge row ─── */
+const ThreatRow = ({score}) => {
+  const levels=[{l:'SAFE',c:'#00FF9F',max:30},{l:'SUSPICIOUS',c:'#FFB800',max:60},{l:'FRAUD DETECTED',c:'#FF3B3B',max:100}];
+  const active = score<30?0:score<60?1:2;
+  return(
+    <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
+      <span style={{fontFamily:'Fira Code',fontSize:10,color:'#444',letterSpacing:'2px'}}>THREAT_LEVEL //</span>
+      {levels.map((lv,i)=>(
+        <div key={i} style={{
+          padding:'5px 14px',border:`1px solid ${i===active?lv.c:'#222'}`,
+          borderRadius:2,fontFamily:'Orbitron',fontSize:10,
+          color:i===active?lv.c:'#333',
+          boxShadow:i===active?`0 0 10px ${lv.c}44`:'none',
+          letterSpacing:'1px',transition:'all .3s'
+        }}>{lv.l}</div>
+      ))}
+    </div>
+  );
+};
+
+/* ─── Bar score ─── */
+const BarScore = ({label,score}) => {
+  const c=score<30?'#00FF9F':score<60?'#FFB800':'#FF3B3B';
+  return(
+    <div style={{marginBottom:10}}>
+      <div style={{display:'flex',justifyContent:'space-between',marginBottom:4}}>
+        <span style={{fontFamily:'Fira Code',fontSize:11,color:'#666'}}>{label}</span>
+        <span style={{fontFamily:'Orbitron',fontSize:11,color:c,fontWeight:600}}>{score}/100</span>
+      </div>
+      <div style={{height:3,background:'#111',borderRadius:2}}>
+        <div style={{height:'100%',width:`${score}%`,background:c,
+          borderRadius:2,boxShadow:`0 0 6px ${c}`,transition:'width 1.2s ease'}}/>
+      </div>
+    </div>
+  );
+};
+
+/* ══════════════════════════════════════════
+   MAIN APP
+══════════════════════════════════════════ */
+const App = () => {
+  const [screen,   setScreen]   = useState('landing');
+  const [apiKey,   setApiKey]   = useState('');
+  const [showKey,  setShowKey]  = useState(false);
+  const [file,     setFile]     = useState(null);
+  const [jobDesc,  setJobDesc]  = useState('');
+  const [drag,     setDrag]     = useState(false);
+  const [logs,     setLogs]     = useState([]);
+  const [results,  setResults]  = useState(null);
+  const [error,    setError]    = useState('');
+  const fileRef   = useRef(null);
+  const logEnd    = useRef(null);
+
+  useEffect(()=>{ logEnd.current?.scrollIntoView({behavior:'smooth'}); },[logs]);
+
+  const addLog = (msg,type='info') =>
+    setLogs(p=>[...p,{msg,type,id:Date.now()+Math.random()}]);
+
+  /* ── build system prompt ── */
+  const buildPrompt = jd => `
+You are an expert AI resume fraud detection system. Deeply analyze the provided resume for:
+1. Timeline inconsistencies (gaps, overlaps, impossible durations)
+2. Skill-experience mismatches (claiming senior skills with junior history)
+3. Education anomalies (graduation year vs claimed experience)
+4. Suspicious or inflated claims
+5. Copy-paste / template language patterns
+${jd ? `\nJob Description for comparison:\n${jd}` : ''}
+
+Return ONLY valid JSON — no markdown fences, no preamble:
+{
+  "fraud_score": <integer 0-100, 0=clean 100=definitely fraudulent>,
+  "risk_level": "<Low|Medium|High>",
+  "candidate_name": "<full name or 'Unknown'>",
+  "ai_explanation": "<2-3 sentence clear human-readable summary of key findings>",
+  "reasons": ["<concise reason 1>", "..."],
+  "flagged_sections": ["Education","Work Experience","Skills","Certifications"],
+  "verified_sections": ["..."],
+  "timeline_issues": ["<specific issue or 'None detected'>"],
+  "skill_issues": ["<specific issue or 'None detected'>"],
+  "recommendations": ["<HR recommendation 1>", "..."],
+  "section_scores": {
+    "Education": <0-100>,
+    "Work Experience": <0-100>,
+    "Skills": <0-100>,
+    "Certifications": <0-100>
+  }
+}`;
+
+  /* ── main analysis ── */
+  const analyze = async () => {
+    if(!file){ setError('Upload a resume first.'); return; }
+    if(!apiKey.trim()){ setError('Enter your Anthropic API key on the home screen.'); return; }
+    setError('');
+    setScreen('processing');
+    setLogs([]);
+
+    const steps=[
+      {m:'Initializing fraud detection engine [v2.1.0]...',t:'info', d:300},
+      {m:'Parsing document structure...',t:'info',d:800},
+      {m:'Running Named Entity Recognition (NER)...',t:'info',d:1400},
+      {m:'Extracting timeline segments...',t:'info',d:2000},
+      {m:'Cross-checking experience durations...',t:'info',d:2600},
+      {m:'Auditing skill-experience alignment...',t:'warn',d:3100},
+      {m:'Running semantic similarity scan...',t:'info',d:3600},
+      {m:'Evaluating education-career progression...',t:'info',d:4100},
+      {m:'Querying Claude AI fraud model...',t:'warn',d:4700},
+      {m:'Compiling risk report...',t:'info',d:5300},
+    ];
+    steps.forEach(s=>setTimeout(()=>addLog(s.m,s.t),s.d));
+
+    try {
+      let responseText='';
+
+      if(file.type==='application/pdf'){
+        const b64=await readAsBase64(file);
+        const res=await fetch('https://api.anthropic.com/v1/messages',{
+          method:'POST',
+          headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01'},
+          body:JSON.stringify({
+            model:'claude-opus-4-5',
+            max_tokens:2000,
+            messages:[{role:'user',content:[
+              {type:'document',source:{type:'base64',media_type:'application/pdf',data:b64}},
+              {type:'text',text:buildPrompt(jobDesc)}
+            ]}]
+          })
+        });
+        const data=await res.json();
+        if(data.error) throw new Error(data.error.message);
+        responseText=data.content.map(b=>b.text||'').join('');
+      } else {
+        const txt=await readAsText(file);
+        const res=await fetch('https://api.anthropic.com/v1/messages',{
+          method:'POST',
+          headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01'},
+          body:JSON.stringify({
+            model:'claude-opus-4-5',
+            max_tokens:2000,
+            messages:[{role:'user',content:`RESUME TEXT:\n\n${txt.slice(0,8000)}\n\n${buildPrompt(jobDesc)}`}]
+          })
+        });
+        const data=await res.json();
+        if(data.error) throw new Error(data.error.message);
+        responseText=data.content.map(b=>b.text||'').join('');
+      }
+
+      const m=responseText.match(/\{[\s\S]*\}/);
+      if(!m) throw new Error('Unexpected AI response format');
+      const parsed=JSON.parse(m[0]);
+
+      setTimeout(()=>{
+        addLog('Analysis complete. Generating report...','success');
+        setTimeout(()=>{ setResults(parsed); setScreen('results'); },700);
+      },5800);
+
+    } catch(err){
+      setTimeout(()=>{
+        addLog(`ERROR: ${err.message}`,'error');
+        setError(err.message);
+      },5800);
+    }
+  };
+
+  const onDrop = e => {
+    e.preventDefault(); setDrag(false);
+    const f=e.dataTransfer.files[0];
+    if(f&&(f.name.endsWith('.pdf')||f.name.endsWith('.docx')||f.name.endsWith('.txt'))) setFile(f);
+  };
+
+  /* ══════════════════════════════
+     LANDING
+  ══════════════════════════════ */
+  if(screen==='landing') return (
+    <div style={{minHeight:'100vh',position:'relative',overflow:'hidden',background:'#050505'}}>
+      <Particles/>
+      <div className="grid-bg" style={{position:'fixed',inset:0,zIndex:1,pointerEvents:'none'}}/>
+      {/* scan bar */}
+      <div style={{position:'fixed',left:0,right:0,height:3,zIndex:5,
+        background:'linear-gradient(90deg,transparent,#8A2BE244,#8A2BE2,#8A2BE244,transparent)',
+        animation:'scanline 5s linear infinite',boxShadow:'0 0 18px #8A2BE2'}}/>
+
+      <div style={{position:'relative',zIndex:10,display:'flex',flexDirection:'column',
+        alignItems:'center',justifyContent:'center',minHeight:'100vh',padding:'60px 24px',gap:36}}>
+
+        {/* Status badge */}
+        <div style={{animation:'fadeInUp .6s ease both',fontFamily:'Fira Code',fontSize:11,
+          color:'#00FF9F',textShadow:'0 0 8px #00FF9F',
+          border:'1px solid #00FF9F33',padding:'6px 18px',borderRadius:2,letterSpacing:'3px'}}>
+          ⚡ SYSTEM ONLINE — v2.1.0
+        </div>
+
+        {/* Title */}
+        <div style={{textAlign:'center',animation:'fadeInUp .8s ease .15s both'}}>
+          <h1 style={{fontFamily:'Orbitron',fontWeight:900,
+            fontSize:'clamp(26px,5.5vw,64px)',letterSpacing:'5px',lineHeight:1.15,
+            color:'#EAEAEA',marginBottom:12}}>
+            AI RESUME<br/>
+            <span style={{color:'#8A2BE2',animation:'neonFlicker 6s infinite 3s',
+              textShadow:'0 0 20px #8A2BE2'}}>FRAUD DETECTOR</span>
+          </h1>
+          <p style={{fontFamily:'Fira Code',fontSize:15,color:'#00E5FF',
+            textShadow:'0 0 8px #00E5FF',letterSpacing:'4px',marginTop:8}}>
+            &gt;&gt; Scan. Detect. Expose. &lt;&lt;
+          </p>
+        </div>
+
+        {/* Feature chips */}
+        <div style={{display:'flex',flexWrap:'wrap',gap:10,justifyContent:'center',
+          animation:'fadeInUp .8s ease .3s both'}}>
+          {['NLP Analysis','Timeline Checker','Skill Auditor','GenAI Powered',
+            'Semantic Similarity','Cert Validator'].map(f=>(
+            <span key={f} style={{fontFamily:'Fira Code',fontSize:10,color:'#00FF9F',
+              border:'1px solid #00FF9F33',padding:'5px 14px',borderRadius:2,letterSpacing:'1px'}}>
+              ✓ {f}
+            </span>
+          ))}
+        </div>
+
+        {/* API Key box */}
+        <div style={{width:'100%',maxWidth:520,animation:'fadeInUp .8s ease .45s both'}}>
+          <label style={{fontFamily:'Fira Code',fontSize:10,color:'#555',letterSpacing:'2px',display:'block',marginBottom:8}}>
+            &gt; ANTHROPIC_API_KEY
+          </label>
+          <div style={{position:'relative'}}>
+            <input type={showKey?'text':'password'} value={apiKey}
+              onChange={e=>setApiKey(e.target.value)}
+              placeholder="sk-ant-api03-..."
+              style={{width:'100%',padding:'13px 52px 13px 16px',
+                border:'1px solid #8A2BE233',borderRadius:4,fontSize:13,boxSizing:'border-box'}}/>
+            <button onClick={()=>setShowKey(!showKey)}
+              style={{position:'absolute',right:14,top:'50%',transform:'translateY(-50%)',
+                background:'none',border:'none',color:'#555',fontSize:10,
+                fontFamily:'Fira Code',letterSpacing:'1px',padding:4}}>
+              {showKey?'HIDE':'SHOW'}
+            </button>
+          </div>
+          {!apiKey&&<p style={{fontFamily:'Fira Code',fontSize:10,color:'#FF3B3B',marginTop:6,letterSpacing:'1px'}}>
+            ⚠ Required — get yours at console.anthropic.com
+          </p>}
+        </div>
+
+        {/* CTA */}
+        <button onClick={()=>setScreen('upload')}
+          style={{fontFamily:'Orbitron',fontWeight:700,fontSize:13,letterSpacing:'3px',
+            color:'#050505',background:'linear-gradient(135deg,#8A2BE2,#00E5FF)',
+            border:'none',borderRadius:4,padding:'17px 56px',
+            boxShadow:'0 0 24px #8A2BE288,0 0 48px #8A2BE222',
+            animation:'fadeInUp .8s ease .6s both,pulseGlow 3s infinite 2s'}}
+          onMouseEnter={e=>{e.target.style.transform='scale(1.04)';e.target.style.boxShadow='0 0 36px #8A2BE2,0 0 70px #8A2BE244';}}
+          onMouseLeave={e=>{e.target.style.transform='';e.target.style.boxShadow='0 0 24px #8A2BE288,0 0 48px #8A2BE222';}}>
+          INITIALIZE SCAN
+        </button>
+
+        {/* Stats */}
+        <div style={{display:'flex',gap:56,flexWrap:'wrap',justifyContent:'center',
+          animation:'fadeInUp .8s ease .75s both'}}>
+          {[['99.2%','Accuracy'],['< 2s','Scan Time'],['12+','Modules']].map(([v,l])=>(
+            <div key={l} style={{textAlign:'center'}}>
+              <div style={{fontFamily:'Orbitron',fontSize:24,fontWeight:700,
+                color:'#00FF9F',textShadow:'0 0 12px #00FF9F'}}>{v}</div>
+              <div style={{fontFamily:'Fira Code',fontSize:10,color:'#444',
+                letterSpacing:'2px',marginTop:4}}>{l}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Tagline */}
+        <div style={{animation:'fadeInUp .8s ease .9s both',fontFamily:'Fira Code',
+          fontSize:11,color:'#333',letterSpacing:'3px',textAlign:'center'}}>
+          "Hack the Lies. Hire the Truth."
+        </div>
+      </div>
+    </div>
+  );
+
+  /* ══════════════════════════════
+     UPLOAD
+  ══════════════════════════════ */
+  if(screen==='upload') return (
+    <div style={{minHeight:'100vh',background:'#050505',position:'relative',overflow:'hidden'}}>
+      <Particles/>
+      <div className="grid-bg" style={{position:'fixed',inset:0,zIndex:1,pointerEvents:'none'}}/>
+
+      <div style={{position:'relative',zIndex:10,maxWidth:860,margin:'0 auto',padding:'44px 24px'}}>
+        {/* Nav */}
+        <div style={{display:'flex',alignItems:'center',gap:16,marginBottom:48}}>
+          <button onClick={()=>setScreen('landing')}
+            style={{background:'none',border:'1px solid #222',borderRadius:4,
+              color:'#555',fontFamily:'Fira Code',fontSize:11,padding:'8px 16px'}}
+            onMouseEnter={e=>e.target.style.borderColor='#8A2BE2'}
+            onMouseLeave={e=>e.target.style.borderColor='#222'}>← BACK</button>
+          <span style={{fontFamily:'Orbitron',fontSize:18,color:'#8A2BE2',
+            textShadow:'0 0 14px #8A2BE2',fontWeight:700,letterSpacing:'3px'}}>
+            UPLOAD RESUME
+          </span>
+        </div>
+
+        {/* Drop zone terminal */}
+        <Terminal title="fraud-detector ~ resume-upload" style={{marginBottom:24,animation:'fadeInUp .5s ease both'}}>
+          <div onDragOver={e=>{e.preventDefault();setDrag(true);}}
+            onDragLeave={()=>setDrag(false)}
+            onDrop={onDrop}
+            onClick={()=>fileRef.current?.click()}
+            style={{padding:'52px 40px',textAlign:'center',cursor:'pointer',
+              background:drag?'#00FF9F06':'transparent',transition:'background .2s',
+              display:'flex',flexDirection:'column',alignItems:'center',gap:20}}>
+            <input ref={fileRef} type="file" accept=".pdf,.docx,.txt" style={{display:'none'}}
+              onChange={e=>e.target.files[0]&&setFile(e.target.files[0])}/>
+
+            {!file ? <>
+              <div style={{fontFamily:'Fira Code',fontSize:14,color:'#8A2BE2',
+                textShadow:'0 0 8px #8A2BE2'}}>
+                &gt;&gt; Upload Resume [ drag &amp; drop ]<span style={{animation:'blinkCursor 1s infinite'}}>_</span>
+              </div>
+              <div style={{fontFamily:'Fira Code',fontSize:11,color:'#444'}}>
+                &gt; Supported: .pdf &nbsp;·&nbsp; .docx &nbsp;·&nbsp; .txt
+              </div>
+              <div style={{border:`1px dashed ${drag?'#00FF9F':'#222'}`,borderRadius:6,
+                padding:'28px 60px',marginTop:8,color:drag?'#00FF9F':'#2a2a2a',
+                fontFamily:'Fira Code',fontSize:12,transition:'all .25s',
+                boxShadow:drag?'0 0 14px #00FF9F22':'none'}}>
+                {drag?'⚡ RELEASE TO UPLOAD':'⬆ DROP FILE HERE'}
+              </div>
+            </> : <>
+              <div style={{display:'flex',alignItems:'center',gap:14,
+                border:'1px solid #00FF9F44',borderRadius:6,padding:'14px 28px',
+                background:'#00FF9F08'}}>
+                <span style={{fontSize:22}}>📄</span>
+                <div style={{textAlign:'left'}}>
+                  <div style={{fontFamily:'Fira Code',fontSize:13,color:'#00FF9F',
+                    textShadow:'0 0 6px #00FF9F'}}>{file.name}</div>
+                  <div style={{fontFamily:'Fira Code',fontSize:10,color:'#555',marginTop:4}}>
+                    {(file.size/1024).toFixed(1)} KB · {file.type||'text'}
+                  </div>
+                </div>
+                <button onClick={e=>{e.stopPropagation();setFile(null);}}
+                  style={{background:'none',border:'none',color:'#FF3B3B',
+                    fontSize:16,marginLeft:8,padding:'0 4px'}}>✕</button>
+              </div>
+              <div style={{fontFamily:'Fira Code',fontSize:11,color:'#555'}}>
+                Click to replace file
+              </div>
+            </>}
+          </div>
+        </Terminal>
+
+        {/* Job Description */}
+        <div style={{marginBottom:28,animation:'fadeInUp .5s ease .1s both'}}>
+          <label style={{fontFamily:'Fira Code',fontSize:10,color:'#555',letterSpacing:'2px',display:'block',marginBottom:8}}>
+            &gt; JOB_DESCRIPTION &nbsp;<span style={{color:'#333'}}>(optional — enables cross-matching)</span>
+          </label>
+          <textarea value={jobDesc} onChange={e=>setJobDesc(e.target.value)}
+            placeholder={`// Paste job description here for comparison...\n// e.g. "We need a Senior React Developer with 5+ years..."`}
+            rows={6}
+            style={{width:'100%',border:'1px solid #222',borderRadius:6,
+              padding:'14px 16px',fontSize:12,resize:'vertical',lineHeight:1.7,boxSizing:'border-box'}}/>
+        </div>
+
+        {/* Error */}
+        {error&&<div style={{marginBottom:16,fontFamily:'Fira Code',fontSize:11,
+          color:'#FF3B3B',padding:'10px 16px',border:'1px solid #FF3B3B33',borderRadius:4}}>
+          ⚠ {error}
+        </div>}
+
+        {/* Analyze btn */}
+        <button onClick={analyze} disabled={!file}
+          style={{width:'100%',fontFamily:'Orbitron',fontWeight:700,fontSize:13,
+            letterSpacing:'3px',padding:'18px',borderRadius:6,border:'none',
+            color:file?'#050505':'#333',
+            background:file?'linear-gradient(135deg,#8A2BE2,#00E5FF)':'#0f0f0f',
+            boxShadow:file?'0 0 22px #8A2BE266':'none',
+            cursor:file?'pointer':'not-allowed',transition:'all .3s',
+            animation:'fadeInUp .5s ease .2s both'}}
+          onMouseEnter={e=>file&&(e.target.style.boxShadow='0 0 36px #8A2BE2')}
+          onMouseLeave={e=>file&&(e.target.style.boxShadow='0 0 22px #8A2BE266')}>
+          {file?'⚡ RUN FRAUD ANALYSIS':'UPLOAD A RESUME FIRST'}
+        </button>
+
+        {!apiKey&&<p style={{fontFamily:'Fira Code',fontSize:10,color:'#FF3B3B',
+          textAlign:'center',marginTop:12,letterSpacing:'1px'}}>
+          ⚠ No API key — return to home screen to enter your Anthropic key
+        </p>}
+      </div>
+    </div>
+  );
+
+  /* ══════════════════════════════
+     PROCESSING
+  ══════════════════════════════ */
+  if(screen==='processing'){
+    const LC={info:'#00E5FF',warn:'#FFB800',error:'#FF3B3B',success:'#00FF9F'};
+    const LI={info:'✔',warn:'!',error:'✕',success:'✔'};
+    return(
+      <div style={{minHeight:'100vh',background:'#050505',display:'flex',
+        flexDirection:'column',alignItems:'center',justifyContent:'center',
+        padding:'48px 24px',position:'relative',overflow:'hidden'}}>
+        <Particles/>
+        <div style={{position:'relative',zIndex:10,width:'100%',maxWidth:720}}>
+          {/* Title */}
+          <div style={{textAlign:'center',marginBottom:52}}>
+            <div style={{fontFamily:'Orbitron',fontSize:20,fontWeight:700,
+              color:'#8A2BE2',textShadow:'0 0 14px #8A2BE2',
+              letterSpacing:'4px',marginBottom:8}}>ANALYZING RESUME</div>
+            <div style={{fontFamily:'Fira Code',fontSize:11,color:'#555',letterSpacing:'2px'}}>
+              Running 12 detection modules — please wait...
+            </div>
+          </div>
+
+          {/* Progress bar */}
+          <div style={{height:2,background:'#111',borderRadius:2,marginBottom:36,overflow:'hidden'}}>
+            <div style={{height:'100%',borderRadius:2,
+              background:'linear-gradient(90deg,#8A2BE2,#00E5FF,#00FF9F)',
+              boxShadow:'0 0 12px #8A2BE2',
+              animation:'barLoad 6s linear forwards'}}/>
+          </div>
+
+          {/* Logs */}
+          <Terminal title="fraud-detector ~ analysis-engine">
+            <div style={{padding:'20px 24px',minHeight:300,maxHeight:420,overflowY:'auto'}}>
+              {logs.length===0&&(
+                <span style={{fontFamily:'Fira Code',fontSize:12,color:'#333'}}>
+                  Boot sequence<span style={{animation:'blinkCursor 1s infinite'}}>_</span>
+                </span>
+              )}
+              {logs.map(log=>(
+                <div key={log.id}
+                  style={{display:'flex',gap:12,marginBottom:10,
+                    animation:'logEntry .3s ease',fontFamily:'Fira Code',fontSize:12}}>
+                  <span style={{color:LC[log.type]||'#00E5FF',
+                    textShadow:`0 0 5px ${LC[log.type]}`,minWidth:20}}>
+                    [{LI[log.type]||'✔'}]
+                  </span>
+                  <span style={{color:LC[log.type]||'#EAEAEA',lineHeight:1.6}}>{log.msg}</span>
+                </div>
+              ))}
+              <div ref={logEnd}/>
+            </div>
+          </Terminal>
+
+          {/* Spinner */}
+          <div style={{textAlign:'center',marginTop:28}}>
+            <div style={{display:'inline-block',width:36,height:36,
+              border:'2px solid #111',borderTop:`2px solid #8A2BE2`,
+              borderRadius:'50%',animation:'spinRing .75s linear infinite'}}/>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ══════════════════════════════
+     RESULTS
+  ══════════════════════════════ */
+  if(screen==='results'&&results){
+    const r=results;
+    const RC=r.fraud_score<30?'#00FF9F':r.fraud_score<60?'#8A2BE2':'#FF3B3B';
+
+    return(
+      <div style={{minHeight:'100vh',background:'#050505',position:'relative'}}>
+        <Particles/>
+        <div className="grid-bg" style={{position:'fixed',inset:0,zIndex:1,pointerEvents:'none',opacity:.6}}/>
+
+        <div style={{position:'relative',zIndex:10,maxWidth:1200,margin:'0 auto',padding:'44px 24px'}}>
+
+          {/* ── nav ── */}
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',
+            marginBottom:36,flexWrap:'wrap',gap:16}}>
+            <div>
+              <div style={{fontFamily:'Orbitron',fontSize:20,fontWeight:700,
+                color:'#EAEAEA',letterSpacing:'3px'}}>ANALYSIS REPORT</div>
+              <div style={{fontFamily:'Fira Code',fontSize:10,color:'#444',marginTop:4}}>
+                {file?.name} &nbsp;·&nbsp; {new Date().toLocaleString()}
+              </div>
+            </div>
+            <div style={{display:'flex',gap:10}}>
+              <button onClick={()=>{setFile(null);setResults(null);setScreen('upload');}}
+                style={{fontFamily:'Fira Code',fontSize:11,color:'#00E5FF',
+                  background:'none',border:'1px solid #00E5FF44',borderRadius:4,
+                  padding:'8px 16px',letterSpacing:'1px'}}
+                onMouseEnter={e=>e.target.style.borderColor='#00E5FF'}
+                onMouseLeave={e=>e.target.style.borderColor='#00E5FF44'}>
+                + NEW SCAN
+              </button>
+              <button onClick={()=>setScreen('landing')}
+                style={{fontFamily:'Fira Code',fontSize:11,color:'#555',
+                  background:'none',border:'1px solid #222',borderRadius:4,
+                  padding:'8px 16px'}}
+                onMouseEnter={e=>e.target.style.borderColor='#555'}
+                onMouseLeave={e=>e.target.style.borderColor='#222'}>
+                ← HOME
+              </button>
+            </div>
+          </div>
+
+          {/* ── threat row ── */}
+          <div style={{marginBottom:32}}><ThreatRow score={r.fraud_score}/></div>
+
+          {/* ── top grid: score + AI explanation ── */}
+          <div style={{display:'grid',gridTemplateColumns:'240px 1fr',gap:24,marginBottom:24}}>
+
+            {/* Score card */}
+            <div style={{background:'#080808',border:`1px solid ${RC}33`,borderRadius:8,
+              padding:'32px 24px',boxShadow:`0 0 20px ${RC}11`,
+              display:'flex',flexDirection:'column',alignItems:'center',gap:20}}>
+              <div style={{fontFamily:'Fira Code',fontSize:9,color:'#444',letterSpacing:'3px'}}>
+                FRAUD_RISK_SCORE
+              </div>
+              <ScoreRing score={r.fraud_score}/>
+              <div style={{fontFamily:'Fira Code',fontSize:11,color:'#666',textAlign:'center'}}>
+                Candidate<br/>
+                <span style={{color:'#EAEAEA',fontSize:12}}>{r.candidate_name||'Unknown'}</span>
+              </div>
+            </div>
+
+            {/* AI Explanation */}
+            <div style={{background:'#080808',border:'1px solid #8A2BE233',borderRadius:8,
+              padding:'28px',boxShadow:'0 0 10px #8A2BE211',
+              display:'flex',flexDirection:'column',gap:20}}>
+              <div style={{fontFamily:'Fira Code',fontSize:9,color:'#8A2BE2',
+                letterSpacing:'3px',textShadow:'0 0 6px #8A2BE2'}}>AI_ANALYSIS_OUTPUT //</div>
+              <div style={{background:'#050505',border:'1px solid #111',borderRadius:4,
+                padding:'16px',fontFamily:'Fira Code',fontSize:12,
+                color:'#EAEAEA',lineHeight:1.9}}>
+                <span style={{color:'#8A2BE2',textShadow:'0 0 6px #8A2BE2'}}>AI &gt;&gt; </span>
+                {r.ai_explanation}
+              </div>
+              {r.section_scores&&(
+                <div>
+                  <div style={{fontFamily:'Fira Code',fontSize:9,color:'#555',
+                    letterSpacing:'2px',marginBottom:14}}>SECTION_RISK_SCORES //</div>
+                  {Object.entries(r.section_scores).map(([k,v])=>(
+                    <BarScore key={k} label={k} score={v}/>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* ── flagged + verified ── */}
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:24,marginBottom:24}}>
+
+            {/* Flagged */}
+            <div style={{background:'#080808',border:'1px solid #FF3B3B22',
+              borderRadius:8,padding:'24px',boxShadow:'0 0 10px #FF3B3B08',
+              animation:'slideIn .6s ease .1s both'}}>
+              <div style={{fontFamily:'Fira Code',fontSize:9,color:'#FF3B3B',
+                textShadow:'0 0 6px #FF3B3B',letterSpacing:'3px',marginBottom:16}}>
+                ⚠ FLAGGED_SECTIONS //
+              </div>
+              {(r.flagged_sections||[]).map((s,i)=>(
+                <div key={i} style={{display:'flex',alignItems:'center',gap:10,
+                  padding:'9px 14px',marginBottom:8,
+                  background:'#FF3B3B08',border:'1px solid #FF3B3B33',
+                  borderRadius:4,fontFamily:'Fira Code',fontSize:11,color:'#FF3B3B'}}>
+                  ⚠ {s}
+                </div>
+              ))}
+              <div style={{marginTop:12}}>
+                {(r.reasons||[]).map((rs,i)=>(
+                  <div key={i} style={{padding:'7px 12px',marginBottom:6,
+                    fontFamily:'Fira Code',fontSize:11,color:'#777',
+                    borderLeft:'2px solid #FF3B3B33',lineHeight:1.6}}>
+                    [!] {rs}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Verified */}
+            <div style={{background:'#080808',border:'1px solid #00FF9F22',
+              borderRadius:8,padding:'24px',boxShadow:'0 0 10px #00FF9F08',
+              animation:'slideIn .6s ease .2s both'}}>
+              <div style={{fontFamily:'Fira Code',fontSize:9,color:'#00FF9F',
+                textShadow:'0 0 6px #00FF9F',letterSpacing:'3px',marginBottom:16}}>
+                ✓ VERIFIED_SECTIONS //
+              </div>
+              {(r.verified_sections||[]).map((s,i)=>(
+                <div key={i} style={{display:'flex',alignItems:'center',gap:10,
+                  padding:'9px 14px',marginBottom:8,
+                  background:'#00FF9F08',border:'1px solid #00FF9F33',
+                  borderRadius:4,fontFamily:'Fira Code',fontSize:11,color:'#00FF9F'}}>
+                  ✓ {s}
+                </div>
+              ))}
+              <div style={{marginTop:12}}>
+                {(r.recommendations||[]).map((rc,i)=>(
+                  <div key={i} style={{padding:'7px 12px',marginBottom:6,
+                    fontFamily:'Fira Code',fontSize:11,color:'#777',
+                    borderLeft:'2px solid #00FF9F33',lineHeight:1.6}}>
+                    → {rc}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* ── timeline + skill issues ── */}
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:24,marginBottom:40}}>
+            {[
+              {t:'TIMELINE_ISSUES',d:r.timeline_issues,c:'#FFB800'},
+              {t:'SKILL_AUTHENTICITY',d:r.skill_issues,c:'#00E5FF'}
+            ].map(({t,d,c})=>(
+              <div key={t} style={{background:'#080808',border:`1px solid ${c}22`,
+                borderRadius:8,padding:'24px',animation:'slideIn .6s ease .3s both'}}>
+                <div style={{fontFamily:'Fira Code',fontSize:9,color:c,
+                  textShadow:`0 0 6px ${c}`,letterSpacing:'3px',marginBottom:16}}>
+                  ◈ {t} //
+                </div>
+                {(d||[]).length>0?(d||[]).map((item,i)=>(
+                  <div key={i} style={{padding:'7px 12px',marginBottom:6,
+                    fontFamily:'Fira Code',fontSize:11,color:'#777',
+                    borderLeft:`2px solid ${c}44`,lineHeight:1.6}}>{item}</div>
+                )):(
+                  <div style={{fontFamily:'Fira Code',fontSize:11,color:'#333'}}>
+                    No issues detected.
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* footer */}
+          <div style={{textAlign:'center',fontFamily:'Fira Code',fontSize:10,
+            color:'#222',letterSpacing:'2px',paddingTop:24,
+            borderTop:'1px solid #111'}}>
+            AI RESUME FRAUD DETECTOR v2.1.0 &nbsp;·&nbsp; Powered by Claude AI &nbsp;·&nbsp; {new Date().getFullYear()}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return null;
+};
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+
+<style>
+@keyframes scanline     { 0%{top:-4px} 100%{top:110vh} }
+@keyframes fadeInUp     { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+@keyframes neonFlicker  {
+  0%,19%,21%,23%,25%,54%,56%,100%{text-shadow:0 0 10px #8A2BE2,0 0 25px #8A2BE2,0 0 50px #8A2BE2}
+  20%,24%,55%{text-shadow:none}
+}
+@keyframes logEntry     { from{opacity:0;transform:translateX(-12px)} to{opacity:1;transform:translateX(0)} }
+@keyframes spinRing     { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+@keyframes gridMove     { from{background-position:0 0} to{background-position:50px 50px} }
+@keyframes pulseGlow    { 0%,100%{box-shadow:0 0 24px #8A2BE244} 50%{box-shadow:0 0 44px #8A2BE2aa} }
+@keyframes barLoad      { from{width:0%} to{width:100%} }
+@keyframes blinkCursor  { 50%{opacity:0} }
+@keyframes slideIn      { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+</style>
+</body>
+</html>

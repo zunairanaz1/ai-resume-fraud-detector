@@ -1,0 +1,52 @@
+John Michael Smith
+Email: john.smith@email.com | Phone: +1-555-0123
+LinkedIn: linkedin.com/in/johnsmith | GitHub: github.com/jsmith
+
+SUMMARY
+-------
+Highly experienced Senior Software Engineer and Machine Learning Architect with 15+ years
+of hands-on experience in distributed systems, Kubernetes, AWS, and deep learning.
+AWS Certified Solutions Architect (Professional) with extensive blockchain expertise.
+
+EDUCATION
+---------
+B.Sc. Computer Science — State University, 2021
+Minor in Data Science
+
+WORK EXPERIENCE
+---------------
+Principal Machine Learning Engineer — TechCorp Global (2015 – 2023)
+- Led a team of 50 engineers designing large-scale distributed ML infrastructure
+- Architected proprietary LLM fine-tuning pipeline serving 10M+ users
+- Managed $5M annual budget; reduced cloud costs by 40%
+- Built real-time fraud detection system processing 1B transactions/day
+
+Senior Kubernetes Architect — CloudSystems Inc. (2012 – 2015)
+- Designed Kubernetes clusters for Fortune 500 enterprises
+- Delivered microservices migration for 200+ legacy applications
+
+Software Engineer — DataFlow LLC (2010 – 2012)
+- Maintained ETL pipelines and SQL databases
+
+Blockchain Consultant — CryptoVault (2009 – 2012)
+- Designed smart contracts on Ethereum and Solana
+- Led DeFi protocol architecture for $50M TVL platform
+
+SKILLS
+------
+Languages: Python, Go, Rust, Scala, Haskell, TypeScript, C++
+Frameworks: TensorFlow, PyTorch, Kubernetes, Spark, Kafka, Flink
+Platforms: AWS (10+ certifications), GCP Architect, Azure Architect
+Other: Blockchain, DeFi, ZK-proofs, LLM fine-tuning, CUDA
+
+CERTIFICATIONS
+--------------
+- AWS Certified Solutions Architect – Professional (2022)
+- Google Professional Cloud Architect (2021)
+- Certified Kubernetes Application Developer (2020)
+- Deep Learning Specialization – Coursera (2019)
+
+PUBLICATIONS
+------------
+- "Scaling Neural Networks to Trillion Parameters" — NeurIPS 2022
+- "Decentralized ML Inference at Scale" — ICML 2021

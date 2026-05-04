@@ -1,0 +1,42 @@
+Sarah Ali Khan
+sarah.ali.khan@gmail.com | +92-300-1234567
+Karachi, Pakistan | linkedin.com/in/sarahkhan-dev
+
+OBJECTIVE
+---------
+Junior Frontend Developer with 2 years of professional experience seeking a mid-level
+React developer role. Passionate about building accessible, performant web applications.
+
+EDUCATION
+---------
+B.E. Software Engineering — NED University of Engineering & Technology (2019 – 2023)
+CGPA: 3.6 / 4.0
+
+WORK EXPERIENCE
+---------------
+Frontend Developer — Arbisoft (Lahore) · Jun 2023 – Present
+- Developed 3 client-facing React applications with TypeScript and Redux Toolkit
+- Improved page load time by 25% through code splitting and lazy loading
+- Collaborated with cross-functional team of 6 using Agile/Scrum methodology
+- Wrote unit tests with Jest achieving 80%+ code coverage
+
+Frontend Intern — Systems Limited · Jan 2023 – May 2023
+- Built reusable UI components in React for internal HR dashboard
+- Participated in 2-week sprint cycles; delivered 100% of assigned stories on time
+
+SKILLS
+------
+Languages: JavaScript, TypeScript, HTML5, CSS3
+Frameworks: React.js, Next.js, Redux Toolkit, Tailwind CSS
+Tools: Git, Figma, Jira, Webpack, Vite
+Basics: Node.js, REST APIs, Firebase
+
+CERTIFICATIONS
+--------------
+- Meta Front-End Developer Professional Certificate — Coursera (2022)
+- JavaScript Algorithms and Data Structures — freeCodeCamp (2022)
+
+PROJECTS
+--------
+Portfolio Website (2023): Personal portfolio built with Next.js + Framer Motion
+E-Commerce UI (2022): React + Redux shopping cart UI with Stripe mock integration
